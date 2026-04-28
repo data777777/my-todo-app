@@ -1,65 +1,131 @@
-import Image from "next/image";
+"use client";
+
+import { useEffect, useState } from "react";
+import { supabase, type Todo } from "@/lib/supabase";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Trash2 } from "lucide-react";
 
 export default function Home() {
+  const [todos, setTodos] = useState<Todo[]>([]);
+  const [title, setTitle] = useState("");
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    fetchTodos();
+  }, []);
+
+  async function fetchTodos() {
+    const { data } = await supabase
+      .from("todos")
+      .select("*")
+      .order("created_at", { ascending: false });
+    if (data) setTodos(data);
+    setLoading(false);
+  }
+
+  async function addTodo() {
+    const trimmed = title.trim();
+    if (!trimmed) return;
+    const { data } = await supabase
+      .from("todos")
+      .insert({ title: trimmed, completed: false })
+      .select()
+      .single();
+    if (data) setTodos((prev) => [data, ...prev]);
+    setTitle("");
+  }
+
+  async function toggleTodo(todo: Todo) {
+    const { data } = await supabase
+      .from("todos")
+      .update({ completed: !todo.completed })
+      .eq("id", todo.id)
+      .select()
+      .single();
+    if (data) setTodos((prev) => prev.map((t) => (t.id === data.id ? data : t)));
+  }
+
+  async function deleteTodo(id: number) {
+    await supabase.from("todos").delete().eq("id", id);
+    setTodos((prev) => prev.filter((t) => t.id !== id));
+  }
+
+  const remaining = todos.filter((t) => !t.completed).length;
+
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the page.tsx file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
-        </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
+    <main className="min-h-screen bg-gradient-to-br from-slate-100 to-slate-200 flex items-start justify-center pt-20 px-4">
+      <Card className="w-full max-w-lg shadow-xl">
+        <CardHeader className="pb-4">
+          <CardTitle className="text-2xl font-bold text-slate-800">
+            📝 TODO
+          </CardTitle>
+          {!loading && (
+            <p className="text-sm text-slate-500">
+              {remaining === 0 ? "すべて完了！" : `残り ${remaining} 件`}
+            </p>
+          )}
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              addTodo();
+            }}
+            className="flex gap-2"
           >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={16}
+            <Input
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              placeholder="タスクを入力..."
+              className="flex-1"
             />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
-      </main>
-    </div>
+            <Button type="submit" disabled={!title.trim()}>
+              追加
+            </Button>
+          </form>
+
+          {loading ? (
+            <p className="text-center text-slate-400 py-8">読み込み中...</p>
+          ) : todos.length === 0 ? (
+            <p className="text-center text-slate-400 py-8">タスクがありません</p>
+          ) : (
+            <ul className="space-y-2">
+              {todos.map((todo) => (
+                <li
+                  key={todo.id}
+                  className="flex items-center gap-3 rounded-lg border bg-white px-4 py-3 shadow-sm"
+                >
+                  <Checkbox
+                    checked={todo.completed}
+                    onCheckedChange={() => toggleTodo(todo)}
+                    id={`todo-${todo.id}`}
+                  />
+                  <label
+                    htmlFor={`todo-${todo.id}`}
+                    className={`flex-1 cursor-pointer text-sm ${
+                      todo.completed
+                        ? "line-through text-slate-400"
+                        : "text-slate-700"
+                    }`}
+                  >
+                    {todo.title}
+                  </label>
+                  <button
+                    onClick={() => deleteTodo(todo.id)}
+                    className="text-slate-400 hover:text-red-500 transition-colors"
+                    aria-label="削除"
+                  >
+                    <Trash2 size={16} />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </CardContent>
+      </Card>
+    </main>
   );
 }
