@@ -56,7 +56,7 @@ export default function Home() {
   const remaining = todos.filter((t) => !t.completed).length;
 
   return (
-    <main className="min-h-screen bg-gradient-to-br from-slate-100 to-slate-200 flex items-start justify-center pt-20 px-4">
+    <main className="min-h-screen bg-gradient-to-br from-orange-100 to-orange-300 flex items-start justify-center pt-20 px-4">
       <Card className="w-full max-w-lg shadow-xl">
         <CardHeader className="pb-4">
           <CardTitle className="text-2xl font-bold text-slate-800">
